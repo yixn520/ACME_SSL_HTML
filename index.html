@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SSL 证书申请器 · YX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;border-radius:0!important}
+  body{background:#fff;color:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+  .container{max-width:900px;margin:0 auto;padding:56px 32px 60px}
+  .header{margin-bottom:40px}
+  .header h1{font-size:2rem;font-weight:800;letter-spacing:-0.02em;line-height:1.2}
+  .header .sub{font-size:0.92rem;color:#999;margin-top:8px}
+  code{background:#1a1a1a;color:#c8c8c8;padding:2px 7px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.82em;border:1px solid #333;word-break:break-all}
+  .code-block{background:#1a1a1a;color:#b8b8b8;padding:14px 16px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.78rem;line-height:1.7;border:1px solid #333;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:12px 0}
+  .step{padding:44px 0;border-top:1px solid #f0f0f0}
+  .step:first-of-type{border-top:none;padding-top:0}
+  .step.disabled{opacity:.38;pointer-events:none}
+  .step-head{display:flex;align-items:baseline;gap:18px;margin-bottom:14px}
+  .step-num{font-size:2.2rem;font-weight:800;color:#e87a2b;font-family:'SF Mono',Menlo,monospace;line-height:1;flex-shrink:0}
+  .step-title{font-size:1.28rem;font-weight:700;letter-spacing:-0.01em}
+  .step-sub{font-size:0.85rem;color:#999;margin-top:4px}
+  .step-desc{font-size:0.86rem;color:#777;line-height:1.7;margin-bottom:24px;padding-left:2px}
+  .step-desc strong{color:#333;font-weight:700}
+  .ca-row{display:flex;flex-wrap:wrap;gap:10px 36px;margin-bottom:4px}
+  .ca-item{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-size:1rem;font-weight:600;padding:6px 0;color:#333;user-select:none;transition:color .1s}
+  .ca-item:hover{color:#c25810}
+  .ca-item.active{color:#c25810}
+  .ca-dot{width:15px;height:15px;border:2px solid #ccc;border-radius:50%!important;flex-shrink:0;position:relative}
+  .ca-item.active .ca-dot{border-color:#e87a2b}
+  .ca-item.active .ca-dot::after{content:'';position:absolute;inset:2px;background:#e87a2b;border-radius:50%!important}
+  .ca-tag{font-size:0.6rem;background:#e87a2b;color:#fff;padding:2px 6px;font-weight:700;margin-left:3px;letter-spacing:0.3px}
+  .status-line{margin-top:18px;font-size:0.88rem;color:#666;line-height:1.6;word-break:break-all;padding-left:14px;border-left:3px solid #e5e5e5}
+  .status-line.ok{border-left-color:#1e7a4a;color:#1e7a4a}
+  .status-line.err{border-left-color:#c73a2b;color:#c73a2b}
+  .status-line.working{border-left-color:#e87a2b;color:#c25810}
+  .field{margin-bottom:28px}
+  .field>label{display:block;font-size:0.76rem;font-weight:700;color:#888;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:10px}
+  .field>label .label-optional{font-weight:400;color:#aaa;font-size:0.72rem;letter-spacing:0;text-transform:none;margin-left:6px}
+  .field>label .label-required{font-weight:600;color:#c25810;font-size:0.72rem;letter-spacing:0;text-transform:none;margin-left:6px}
+  .field .hint{font-size:0.78rem;color:#aaa;margin-top:8px;line-height:1.5}
+  input[type=text],select,textarea{border:none;border-bottom:2px solid #e5e5e5;padding:10px 0;font-size:1.02rem;background:transparent;color:#1a1a1a;outline:none;font-family:inherit;width:100%;transition:border-color .15s}
+  input[type=text]:focus,select:focus,textarea:focus{border-bottom-color:#e87a2b}
+  select{cursor:pointer;padding-right:24px}
+  textarea{resize:vertical;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.78rem;line-height:1.5;border-bottom-width:1px;border-bottom-color:#eee;min-height:80px}
+  textarea:focus{border-bottom-color:#e87a2b}
+  .btn{background:#e87a2b;color:#fff;border:none;padding:14px 36px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:0.3px;transition:background .12s}
+  .btn:hover:not(:disabled){background:#d86a1a}
+  .btn:disabled{background:#ccc;cursor:not-allowed}
+  .btn-sm{padding:7px 14px;font-size:0.8rem;font-weight:600}
+  .btn-text{background:none;border:none;color:#c25810;font-size:0.86rem;font-weight:600;cursor:pointer;padding:4px 0;font-family:inherit;text-decoration:underline;text-underline-offset:3px}
+  .btn-text:hover{color:#a04708}
+  .key-section{margin-bottom:36px}
+  .key-section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+  .key-section-title{font-size:0.95rem;font-weight:700}
+  .key-section-title .role{font-size:0.76rem;color:#aaa;font-weight:400;margin-left:6px}
+  .key-status{font-size:0.8rem;color:#999}
+  .key-status.ok{color:#1e7a4a}
+  .key-status.err{color:#c73a2b}
+  .key-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .key-controls select{flex:0 0 160px;width:160px}
+  .pem-display{margin-top:14px;padding:12px 0 12px 16px;border-left:3px solid #e87a2b;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.7rem;line-height:1.55;color:#444;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow-y:auto;display:none}
+  .pem-display.show{display:block}
+  .pem-display .pem-label{display:block;font-size:0.66rem;color:#aaa;font-family:-apple-system,sans-serif;margin-bottom:6px;text-transform:uppercase;font-weight:700;letter-spacing:0.5px}
+  details.import-toggle{margin-top:8px}
+  details.import-toggle summary{font-size:0.82rem;color:#888;cursor:pointer;user-select:none;list-style:none;padding:4px 0}
+  details.import-toggle summary::-webkit-details-marker{display:none}
+  details.import-toggle summary::before{content:'+ ';color:#aaa;font-weight:700}
+  details.import-toggle[open] summary::before{content:'− '}
+  details.import-toggle textarea{margin-top:8px;height:90px}
+  .radio-group{display:flex;gap:24px;flex-wrap:wrap}
+  .radio-item{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.9rem;font-weight:600;color:#333;user-select:none}
+  .radio-item.disabled{opacity:.35;cursor:not-allowed}
+  .radio-item .r-dot{width:14px;height:14px;border:2px solid #ccc;border-radius:50%!important;position:relative;flex-shrink:0}
+  .radio-item.active .r-dot{border-color:#e87a2b}
+  .radio-item.active .r-dot::after{content:'';position:absolute;inset:2px;background:#e87a2b;border-radius:50%!important}
+  .progress-list{list-style:none}
+  .progress-list li{display:grid;grid-template-columns:54px 1fr 22px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid #f2f2f2;font-size:0.95rem;color:#666}
+  .progress-list li:last-child{border-bottom:none}
+  .progress-list li .idx{font-family:'SF Mono',Menlo,monospace;font-size:0.76rem;color:#bbb;font-weight:600}
+  .progress-list li .name{color:#333}
+  .progress-list li .check{font-size:1rem;color:#ddd;text-align:center;font-weight:700}
+  .progress-list li.running .name{color:#c25810;font-weight:600}
+  .progress-list li.running .check{color:#e87a2b}
+  .progress-list li.running .check::before{content:'⟳';display:inline-block;animation:spin .9s linear infinite}
+  .progress-list li.ok .name{color:#1e7a4a}
+  .progress-list li.ok .check{color:#1e7a4a}
+  .progress-list li.ok .check::before{content:'✓'}
+  .progress-list li.err .name{color:#c73a2b;font-weight:600}
+  .progress-list li.err .check{color:#c73a2b}
+  .progress-list li.err .check::before{content:'✗'}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .domain-block{border:1px solid #e5e5e5;padding:18px 20px;margin-bottom:18px}
+  .domain-block:last-child{margin-bottom:0}
+  .domain-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f0f0f0}
+  .domain-name{font-family:'SF Mono',Menlo,monospace;font-size:0.95rem;font-weight:700;color:#c25810;word-break:break-all}
+  .record-row{display:grid;grid-template-columns:66px 1fr auto;gap:12px;align-items:center;padding:8px 0;font-size:0.84rem;border-bottom:1px solid #f8f8f8}
+  .record-row:last-child{border-bottom:none}
+  .record-label{font-size:0.68rem;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:0.4px}
+  .record-value{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.78rem;color:#333;word-break:break-all;user-select:all;line-height:1.5}
+  .record-hint{font-size:0.76rem;color:#b85e1a;margin-top:10px;line-height:1.5;padding:8px 12px;background:#fff8f0;border-left:3px solid #e87a2b}
+  .record-loading{font-size:0.82rem;color:#aaa;padding:8px 0}
+  .record-error{font-size:0.82rem;color:#c73a2b;padding:8px 0}
+  .result-field{margin-bottom:28px}
+  .result-field .label{font-size:0.76rem;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px}
+  .result-field textarea{height:120px;border:1px solid #e5e5e5;padding:10px 12px;background:#fff}
+  .result-field textarea:focus{border-color:#e87a2b}
+  .success-banner{font-size:0.92rem;color:#1e7a4a;font-weight:600;padding:12px 0 12px 14px;border-left:3px solid #1e7a4a;margin-bottom:24px}
+  .principle{margin-top:56px;padding-top:36px;border-top:1px solid #f0f0f0}
+  .principle h2{font-size:1.05rem;font-weight:700;color:#333;margin-bottom:16px}
+  .principle h3{font-size:0.92rem;font-weight:700;color:#c25810;margin-top:24px;margin-bottom:10px}
+  .principle p{font-size:0.88rem;color:#555;line-height:1.75;margin-bottom:10px}
+  .principle ol,.principle ul{margin-left:22px;font-size:0.88rem;color:#555;line-height:1.8}
+  .principle li{margin-bottom:7px}
+  .principle strong{color:#333;font-weight:700}
+  .principle em{color:#c25810;font-style:normal;font-weight:600}
+  .note-block{background:#1a1a1a;color:#b8b8b8;padding:12px 16px;font-size:0.82rem;line-height:1.7;border-left:3px solid #e87a2b;margin:12px 0}
+  .note-block strong{color:#e87a2b;font-weight:700}
+  .inject-box{margin-top:20px;padding:20px;border:1px solid #e5e5e5;border-left:4px solid #e87a2b;font-size:0.88rem;color:#444;line-height:1.7}
+  .inject-box h4{font-size:1rem;color:#c25810;margin-bottom:10px;font-weight:700}
+  .inject-box p{margin-bottom:10px}
+  .inject-code{width:100%;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.72rem;background:#1a1a1a;color:#b8b8b8;border:1px solid #333;padding:12px;resize:vertical;min-height:140px;max-height:280px;line-height:1.55;margin:10px 0;outline:none}
+  .inject-code:focus{border-color:#e87a2b}
+  details.log-details{margin-top:56px;padding-top:24px;border-top:1px solid #f0f0f0}
+  details.log-details summary{font-size:0.82rem;color:#999;cursor:pointer;font-weight:600;user-select:none;list-style:none}
+  details.log-details summary::-webkit-details-marker{display:none}
+  details.log-details summary::before{content:'▸ ';color:#ccc}
+  details.log-details[open] summary::before{content:'▾ '}
+  .log-box{margin-top:16px;max-height:280px;overflow-y:auto;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:0.72rem;line-height:1.75;color:#555;white-space:pre-wrap;word-break:break-all}
+  .log-line{margin-bottom:2px}
+  .log-time{color:#bbb}
+  .log-ok{color:#1e7a4a;font-weight:600}
+  .log-err{color:#c73a2b;font-weight:600}
+  .log-warn{color:#b85e1a;font-weight:600}
+  .log-info{color:#7a8a99}
+  .footer{margin-top:80px;padding-top:36px;border-top:1px solid #f0f0f0;text-align:center}
+  .footer-version{font-family:'SF Mono',Menlo,monospace;font-size:0.78rem;color:#bbb;letter-spacing:0.8px}
+  .footer-by{font-size:0.82rem;color:#c25810;font-weight:700;letter-spacing:2px;margin-top:6px}
+  .hidden{display:none!important}
+  .row-actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}
+</style>
+</head>
+<body>
+<script>
+function APP_MAIN(){
+'use strict';
+
+if(!window.crypto||!crypto.subtle){
+  document.body.innerHTML='<div style="padding:60px;font-family:sans-serif;max-width:600px"><h2>无法使用 Web Crypto</h2><p>请使用 HTTPS 或 localhost 访问本页面。</p></div>';
+  return;
+}
+
+var isInjected=!!document.getElementById('inject-marker');
+var root;
+if(!isInjected){
+  document.body.innerHTML='';
+  document.body.style.cssText='margin:0;padding:0;background:#fff;';
+  root=document.createElement('div');
+  root.id='app-mount';
+  document.body.appendChild(root);
+}else{
+  root=document.getElementById('app-mount')||document.body;
+}
+
+var CA_CONFIG={
+  letsencrypt:{name:"Let's Encrypt",directory:'https://acme-v02.api.letsencrypt.org/directory',eabMode:'none',tag:'推荐'},
+  zerossl:{name:'ZeroSSL',directory:'https://acme.zerossl.com/v2/DV90',eabMode:'required'},
+  google:{name:'Google',directory:'https://dv.acme-v02.api.pki.goog/directory',eabMode:'required'},
+  letsencrypt_staging:{name:"LE 测试",directory:'https://acme-staging-v02.api.letsencrypt.org/directory',eabMode:'none'},
+  custom:{name:'自定义',directory:'',eabMode:'optional'}
+};
+var KEY_TYPES={
+  'ec-p256':{type:'EC',namedCurve:'P-256',jwsAlg:'ES256',hash:'SHA-256',sigOid:'1.2.840.10045.4.3.2',label:'ECC P-256'},
+  'ec-p384':{type:'EC',namedCurve:'P-384',jwsAlg:'ES384',hash:'SHA-384',sigOid:'1.2.840.10045.4.3.3',label:'ECC P-384'},
+  'rsa-2048':{type:'RSA',size:2048,jwsAlg:'RS256',hash:'SHA-256',sigOid:'1.2.840.113549.1.1.11',label:'RSA 2048'},
+  'rsa-3072':{type:'RSA',size:3072,jwsAlg:'RS256',hash:'SHA-256',sigOid:'1.2.840.113549.1.1.11',label:'RSA 3072'},
+  'rsa-4096':{type:'RSA',size:4096,jwsAlg:'RS256',hash:'SHA-256',sigOid:'1.2.840.113549.1.1.11',label:'RSA 4096'}
+};
+var OID_CN='2.5.4.3',OID_SAN='2.5.29.17',OID_EXT_REQ='1.2.840.113549.1.9.14';
+
+var state={
+  ca:'letsencrypt',customUrl:'',
+  directory:null,directoryUrl:'',nonce:null,
+  accountKeyPair:null,accountJwk:null,accountKid:null,accountKeyType:'ec-p256',accountKeyPem:'',thumbprint:'',
+  certKeyPair:null,certKeyPem:'',certKeyType:'ec-p256',
+  domains:[],eabKid:'',eabHmac:'',
+  order:null,orderUrl:null,
+  challenges:[],
+  certPem:'',csrDerPem:''
+};
+
+function utf8(s){return new TextEncoder().encode(s)}
+function b64urlEncode(buf){var b=buf instanceof Uint8Array?buf:new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function b64urlDecode(str){var s=str.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),out=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
+function b64Encode(buf){var b=buf instanceof Uint8Array?buf:new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)}
+function pemWrap(label,b64){var lines=b64.match(/.{1,64}/g)||[];return '-----BEGIN '+label+'-----\n'+lines.join('\n')+'\n-----END '+label+'-----\n'}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function escapeAttr(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function concatBytes(){
+  var parts=arguments,total=0,i;
+  for(i=0;i<parts.length;i++){var p=parts[i];total+=(p instanceof Uint8Array||Array.isArray(p))?p.length:0}
+  var out=new Uint8Array(total),off=0;
+  for(i=0;i<parts.length;i++){var q=parts[i];var arr=q instanceof Uint8Array?q:new Uint8Array(q);out.set(arr,off);off+=arr.length}
+  return out;
+}
+function parseDomains(input){return input.split(/[\s,;\n]+/).map(function(s){return s.trim()}).filter(Boolean)}
+function isValidDomain(d){return /^(\*\.)?[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/.test(d)}
+
+function derLen(len){
+  if(len<0x80)return new Uint8Array([len]);
+  var bytes=[];
+  while(len>0){bytes.unshift(len&0xff);len=Math.floor(len/256)}
+  return new Uint8Array([0x80|bytes.length].concat(bytes));
+}
+function der(tag,content){
+  var c=content instanceof Uint8Array?content:new Uint8Array(content);
+  return concatBytes([tag],derLen(c.length),c);
+}
+function SEQ(){return der(0x30,concatBytes.apply(null,arguments))}
+function SET(){return der(0x31,concatBytes.apply(null,arguments))}
+function derIntFromBytes(bytes){
+  var b=Array.from(bytes);
+  while(b.length>1&&b[0]===0)b.shift();
+  if(b[0]&0x80)b.unshift(0);
+  return der(0x02,new Uint8Array(b));
+}
+function derOid(oid){
+  var parts=oid.split('.').map(Number),bytes=[parts[0]*40+parts[1]];
+  for(var i=2;i<parts.length;i++){
+    var v=parts[i],stack=[];
+    do{stack.unshift(v&0x7f);v=Math.floor(v/128)}while(v>0);
+    for(var j=0;j<stack.length-1;j++)stack[j]|=0x80;
+    for(var k=0;k<stack.length;k++)bytes.push(stack[k]);
+  }
+  return der(0x06,new Uint8Array(bytes));
+}
+function derUtf8(s){return der(0x0c,utf8(s))}
+function derNull(){return new Uint8Array([0x05,0x00])}
+function derOctet(bytes){return der(0x04,bytes)}
+function derBitStr(bytes,unused){return der(0x03,concatBytes([unused||0],bytes))}
+function ecdsaRawToDer(raw){
+  var bytes=new Uint8Array(raw),half=bytes.length/2;
+  return SEQ(derIntFromBytes(bytes.slice(0,half)),derIntFromBytes(bytes.slice(half)));
+}
+
+async function generateKeyPair(keyType){
+  var cfg=KEY_TYPES[keyType];
+  if(cfg.type==='EC')return crypto.subtle.generateKey({name:'ECDSA',namedCurve:cfg.namedCurve},true,['sign','verify']);
+  return crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:cfg.size,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+}
+async function exportNormalizedJwk(pub,keyType){
+  var jwk=await crypto.subtle.exportKey('jwk',pub);
+  if(KEY_TYPES[keyType].type==='EC')return{kty:'EC',crv:jwk.crv,x:(jwk.x||'').replace(/=+$/,''),y:(jwk.y||'').replace(/=+$/,'')};
+  return{kty:'RSA',n:(jwk.n||'').replace(/=+$/,''),e:(jwk.e||'').replace(/=+$/,'')};
+}
+async function exportPrivateKeyPem(kp){
+  var pkcs8=await crypto.subtle.exportKey('pkcs8',kp.privateKey);
+  return pemWrap('PRIVATE KEY',b64Encode(pkcs8));
+}
+async function jwkThumbprint(jwk){
+  var ordered;
+  if(jwk.kty==='RSA')ordered={e:jwk.e,kty:'RSA',n:jwk.n};
+  else ordered={crv:jwk.crv,kty:'EC',x:jwk.x,y:jwk.y};
+  return b64urlEncode(await crypto.subtle.digest('SHA-256',utf8(JSON.stringify(ordered))));
+}
+function pemToArrayBuffer(pem){
+  var b64=pem.replace(/-----BEGIN [^-]+-----/g,'').replace(/-----END [^-]+-----/g,'').replace(/\s+/g,'');
+  var bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes.buffer;
+}
+async function importPrivateKeyPem(pem){
+  var der=pemToArrayBuffer(pem);
+  var attempts=[
+    {alg:{name:'ECDSA',namedCurve:'P-256'},type:'ec-p256'},
+    {alg:{name:'ECDSA',namedCurve:'P-384'},type:'ec-p384'},
+    {alg:{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},type:'rsa-2048'}
+  ];
+  for(var i=0;i<attempts.length;i++){
+    var a=attempts[i];
+    try{
+      var priv=await crypto.subtle.importKey('pkcs8',der,a.alg,true,['sign']);
+      var jwk=await crypto.subtle.exportKey('jwk',priv);
+      var pubJwk,pubAlg;
+      if(a.type==='ec-p256'||a.type==='ec-p384'){
+        pubJwk={kty:'EC',crv:jwk.crv,x:jwk.x,y:jwk.y};
+        pubAlg={name:'ECDSA',namedCurve:jwk.crv};
+      }else{
+        pubJwk={kty:'RSA',n:jwk.n,e:jwk.e};
+        pubAlg={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'};
+      }
+      var pub=await crypto.subtle.importKey('jwk',pubJwk,pubAlg,true,['verify']);
+      return{keyPair:{privateKey:priv,publicKey:pub},keyType:a.type,jwkPublic:pubJwk};
+    }catch(e){}
+  }
+  throw new Error('无法导入：需要 PKCS#8 PEM 格式（-----BEGIN PRIVATE KEY-----）');
+}
+
+async function buildCSR(domains,kp,keyType){
+  var cfg=KEY_TYPES[keyType];
+  var spkiAb=await crypto.subtle.exportKey('spki',kp.publicKey);
+  var spki=new Uint8Array(spkiAb);
+  var cnDomain=domains.find(function(d){return !d.startsWith('*.')})||domains[0];
+  var subject=SEQ(SET(SEQ(derOid(OID_CN),derUtf8(cnDomain))));
+  var dnsNames=domains.map(function(d){return der(0x82,utf8(d))});
+  var generalNames=SEQ.apply(null,dnsNames);
+  var sanExt=SEQ(derOid(OID_SAN),derOctet(generalNames));
+  var extensions=SEQ(sanExt);
+  var attr=SEQ(derOid(OID_EXT_REQ),SET(extensions));
+  var attributes=der(0xA0,attr);
+  var version=new Uint8Array([0x02,0x01,0x00]);
+  var cri=SEQ(version,subject,spki,attributes);
+  var algId,sigBytes;
+  if(cfg.type==='EC'){
+    algId=SEQ(derOid(cfg.sigOid));
+    var rawSig=await crypto.subtle.sign({name:'ECDSA',hash:{name:cfg.hash}},kp.privateKey,cri);
+    sigBytes=ecdsaRawToDer(rawSig);
+  }else{
+    algId=SEQ(derOid(cfg.sigOid),derNull());
+    var rsaSig=await crypto.subtle.sign({name:'RSASSA-PKCS1-v1_5'},kp.privateKey,cri);
+    sigBytes=new Uint8Array(rsaSig);
+  }
+  var csr=SEQ(cri,algId,derBitStr(sigBytes,0));
+  console.log('[CSR] domains='+domains.join(',')+' cn='+cnDomain+' spki.len='+spki.length+' cri.len='+cri.length+' csr.len='+csr.length);
+  return csr;
+}
+
+function keyTypeToJwsAlg(keyType){
+  if(keyType==='ec-p256')return 'ES256';
+  if(keyType==='ec-p384')return 'ES384';
+  return 'RS256';
+}
+async function makeJws(privateKey,jwsAlg,header,payloadObj){
+  var protectedB64=b64urlEncode(utf8(JSON.stringify(header)));
+  var payloadB64=(payloadObj===null||payloadObj===undefined)?'':b64urlEncode(utf8(JSON.stringify(payloadObj)));
+  var isEC=(jwsAlg==='ES256'||jwsAlg==='ES384');
+  var hashName=(jwsAlg==='ES384')?'SHA-384':'SHA-256';
+  var input=utf8(protectedB64+'.'+payloadB64);
+  var buf;
+  if(isEC)buf=await crypto.subtle.sign({name:'ECDSA',hash:{name:hashName}},privateKey,input);
+  else buf=await crypto.subtle.sign({name:'RSASSA-PKCS1-v1_5'},privateKey,input);
+  return{protected:protectedB64,payload:payloadB64,signature:b64urlEncode(new Uint8Array(buf))};
+}
+async function selfVerifyJws(publicKey,jwsAlg,jws){
+  var isEC=(jwsAlg==='ES256'||jwsAlg==='ES384');
+  var hashName=(jwsAlg==='ES384')?'SHA-384':'SHA-256';
+  var input=utf8(jws.protected+'.'+jws.payload);
+  var sig=b64urlDecode(jws.signature);
+  if(isEC)return crypto.subtle.verify({name:'ECDSA',hash:{name:hashName}},publicKey,sig,input);
+  return crypto.subtle.verify({name:'RSASSA-PKCS1-v1_5'},publicKey,sig,input);
+}
+async function makeEabJws(eabKid,eabHmacB64,accountJwk,url){
+  var header={alg:'HS256',kid:eabKid,url:url};
+  var p=b64urlEncode(utf8(JSON.stringify(header)));
+  var pl=b64urlEncode(utf8(JSON.stringify(accountJwk)));
+  var input=utf8(p+'.'+pl);
+  var key=await crypto.subtle.importKey('raw',b64urlDecode(eabHmacB64),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  var sig=await crypto.subtle.sign('HMAC',key,input);
+  return{protected:p,payload:pl,signature:b64urlEncode(new Uint8Array(sig))};
+}
+
+var logBox;
+function log(msg,type){
+  type=type||'info';
+  if(!logBox)return;
+  var line=document.createElement('div');
+  line.className='log-line';
+  var t=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  line.innerHTML='<span class="log-time">['+t+']</span> <span class="log-'+type+'">'+escapeHtml(msg)+'</span>';
+  logBox.appendChild(line);
+  logBox.scrollTop=logBox.scrollHeight;
+  while(logBox.children.length>500)logBox.removeChild(logBox.firstChild);
+  if(type==='err')console.error('[SSL]',msg);else console.log('[SSL]',msg);
+}
+
+// ==================== 修复：同步优先的复制函数 ====================
+function copyText(text, okMsg){
+  // 清理所有旧的临时 textarea（防止堆积抢焦点）
+  var olds = document.querySelectorAll('textarea.__copy_tmp');
+  for(var i=0;i<olds.length;i++){try{olds[i].remove()}catch(e){}}
+
+  // 同步 execCommand 优先（每次点击独立执行，不依赖 promise，不会被 user activation 消耗问题影响）
+  var ta = document.createElement('textarea');
+  ta.className = '__copy_tmp';
+  ta.value = text;
+  ta.setAttribute('readonly','');
+  // 在视口内但视觉几乎不可见，保证能聚焦和选中
+  ta.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:none;outline:none;box-shadow:none;background:transparent;opacity:0.01;z-index:-1;';
+  document.body.appendChild(ta);
+
+  var success = false;
+  try{
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    success = document.execCommand('copy');
+  }catch(e){ success = false; }
+
+  try{ ta.remove(); }catch(e){}
+
+  if(success){
+    log(okMsg, 'ok');
+    return true;
+  }
+
+  // 兜底：Clipboard API（同步已经失败时才用）
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      log(okMsg, 'ok');
+    }).catch(function(){
+      log('复制失败，请手动选中文本后按 Ctrl+C / Cmd+C', 'warn');
+    });
+    return true;
+  }
+
+  log('当前环境不支持自动复制，请手动选中文本后按 Ctrl+C / Cmd+C', 'warn');
+  return false;
+}
+
+function renderUI(){
+  root.innerHTML=
+    '<div class="container">'+
+      '<div class="header">'+
+        '<h1>SSL 证书申请器</h1>'+
+        '<div class="sub">Web Crypto · 多域名 SAN · 手写 ASN.1 CSR · ACME v2 · DNS-01 / HTTP-01 按域名选择</div>'+
+      '</div>'+
+
+      '<div class="step active" id="step-ca">'+
+        '<div class="step-head"><span class="step-num">01</span><div><div class="step-title">选择 CA</div><div class="step-sub">点击后自动读取 ACME 目录</div></div></div>'+
+        '<div class="step-desc">选择证书颁发机构后，工具会请求该 CA 的 <code>directory</code> 端点，获取签发所需的所有 API 地址，并<strong>额外对 <code>newNonce</code> 端点发一次 HEAD 请求，必须返回合法的 <code>Replay-Nonce</code> 头才算通过</strong>——这能识破伪造的 ACME 目录。<strong>Let\'s Encrypt</strong> 与 <strong>LE 测试</strong> 不需要 EAB；<strong>ZeroSSL</strong> 和 <strong>Google</strong> 需要 EAB 凭证；<strong>自定义</strong> 请填入任意 ACME v2 目录 URL，EAB 视该服务要求而定（可选填）。</div>'+
+        '<div class="ca-row" id="ca-row">'+
+          '<div class="ca-item active" data-ca="letsencrypt"><span class="ca-dot"></span><span>Let\'s Encrypt<span class="ca-tag">推荐</span></span></div>'+
+          '<div class="ca-item" data-ca="zerossl"><span class="ca-dot"></span><span>ZeroSSL</span></div>'+
+          '<div class="ca-item" data-ca="google"><span class="ca-dot"></span><span>Google</span></div>'+
+          '<div class="ca-item" data-ca="letsencrypt_staging"><span class="ca-dot"></span><span>LE 测试</span></div>'+
+          '<div class="ca-item" data-ca="custom"><span class="ca-dot"></span><span>自定义</span></div>'+
+        '</div>'+
+        '<div class="hidden" id="custom-url-area" style="margin-top:20px;">'+
+          '<div class="field" style="margin-bottom:14px;">'+
+            '<label>自定义 ACME 目录 URL</label>'+
+            '<input type="text" id="custom-url" placeholder="https://example.com/acme/directory">'+
+          '</div>'+
+          '<button class="btn btn-sm" id="btn-read-custom">读取此目录</button>'+
+        '</div>'+
+        '<div class="status-line" id="dir-status">等待读取目录…</div>'+
+        '<div id="inject-area"></div>'+
+      '</div>'+
+
+      '<div class="step disabled" id="step-config">'+
+        '<div class="step-head"><span class="step-num">02</span><div><div class="step-title">申请配置</div><div class="step-sub">密钥、EAB、域名</div></div></div>'+
+        '<div class="step-desc">账户密钥用于向 CA 证明你的身份，证书私钥最终会嵌入证书。两者都支持生成或导入已有 PKCS#8 PEM。<strong>EAB 区域仅在你选择的 CA 需要或允许时出现</strong>：ZeroSSL/Google 必填，自定义可选，Let\'s Encrypt 不显示。域名支持一次填多个，用逗号/空格/换行分隔。<strong>验证方式不在这里选，创建订单后会为每个域名单独选择。</strong></div>'+
+
+        '<div class="key-section">'+
+          '<div class="key-section-head">'+
+            '<div class="key-section-title">账户密钥<span class="role">ACME 身份认证</span></div>'+
+            '<div class="key-status" id="account-key-status">未配置</div>'+
+          '</div>'+
+          '<div class="key-controls">'+
+            '<select id="account-key-select">'+
+              '<option value="ec-p256">ECC P-256</option>'+
+              '<option value="ec-p384">ECC P-384</option>'+
+              '<option value="rsa-2048">RSA 2048</option>'+
+              '<option value="rsa-3072">RSA 3072</option>'+
+              '<option value="rsa-4096">RSA 4096</option>'+
+            '</select>'+
+            '<button class="btn btn-sm" id="btn-gen-account-key">生成密钥</button>'+
+          '</div>'+
+          '<details class="import-toggle"><summary>导入已有私钥</summary>'+
+            '<textarea id="account-pem" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>'+
+            '<div style="margin-top:8px"><button class="btn btn-sm" id="btn-import-account">导入</button></div>'+
+          '</details>'+
+          '<div class="pem-display" id="account-key-pem"><span class="pem-label">Private Key (PKCS#8 PEM)</span><span id="account-key-pem-text"></span></div>'+
+        '</div>'+
+
+        '<div class="key-section">'+
+          '<div class="key-section-head">'+
+            '<div class="key-section-title">证书私钥<span class="role">最终嵌入证书</span></div>'+
+            '<div class="key-status" id="cert-key-status">未配置</div>'+
+          '</div>'+
+          '<div class="key-controls">'+
+            '<select id="cert-key-select">'+
+              '<option value="ec-p256">ECC P-256</option>'+
+              '<option value="ec-p384">ECC P-384</option>'+
+              '<option value="rsa-2048">RSA 2048</option>'+
+              '<option value="rsa-3072">RSA 3072</option>'+
+              '<option value="rsa-4096">RSA 4096</option>'+
+            '</select>'+
+            '<button class="btn btn-sm" id="btn-gen-cert-key">生成密钥</button>'+
+          '</div>'+
+          '<details class="import-toggle"><summary>导入已有私钥</summary>'+
+            '<textarea id="cert-pem" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>'+
+            '<div style="margin-top:8px"><button class="btn btn-sm" id="btn-import-cert">导入</button></div>'+
+          '</details>'+
+          '<div class="pem-display" id="cert-key-pem"><span class="pem-label">Private Key (PKCS#8 PEM)</span><span id="cert-key-pem-text"></span></div>'+
+        '</div>'+
+
+        '<div class="field hidden" id="eab-area">'+
+          '<label id="eab-label">EAB 外部账户绑定</label>'+
+          '<input type="text" id="eab-kid" placeholder="EAB Key ID" style="margin-bottom:14px;">'+
+          '<input type="text" id="eab-hmac" placeholder="EAB HMAC Key (Base64url)">'+
+          '<div class="hint" id="eab-hint"></div>'+
+        '</div>'+
+
+        '<div class="field">'+
+          '<label>域名<span class="label-optional">支持多域名，逗号/空格/换行分隔</span></label>'+
+          '<input type="text" id="domain-input" placeholder="example.com, www.example.com, *.example.com">'+
+          '<div class="hint">通配符 (*.example.com) 只能使用 DNS-01。多域名会签发在同一张证书的 SAN 中。</div>'+
+        '</div>'+
+
+        '<button class="btn" id="btn-apply">创建订单</button>'+
+        '<div class="status-line" id="apply-status">等待提交</div>'+
+      '</div>'+
+
+      '<div class="step disabled" id="step-progress">'+
+        '<div class="step-head"><span class="step-num">03</span><div><div class="step-title">执行进度</div></div></div>'+
+        '<div class="step-desc">按顺序执行：<strong>1/3</strong> 创建 ACME 账户；<strong>2/3</strong> 提交订单；<strong>3/3</strong> 获取每个域名的所有挑战。完成后进入验证步骤，你可以为每个域名分别选择 DNS-01 或 HTTP-01。</div>'+
+        '<ul class="progress-list" id="progress-list">'+
+          '<li data-p="account"><span class="idx">1/3</span><span class="name">创建 ACME 账户</span><span class="check"></span></li>'+
+          '<li data-p="order"><span class="idx">2/3</span><span class="name">提交订单</span><span class="check"></span></li>'+
+          '<li data-p="challenge"><span class="idx">3/3</span><span class="name">获取授权挑战</span><span class="check"></span></li>'+
+        '</ul>'+
+        '<div class="status-line" id="progress-status">等待开始</div>'+
+      '</div>'+
+
+      '<div class="step disabled" id="step-verify">'+
+        '<div class="step-head"><span class="step-num">04</span><div><div class="step-title">选择验证方式并添加记录</div><div class="step-sub">每个域名可独立选择 DNS-01 或 HTTP-01</div></div></div>'+
+        '<div class="step-desc">为每个域名单独选择验证方式。选择后工具会计算对应记录值并展示。添加完所有记录后点击"开始验证"，工具会按每个域名选择的方式提交对应挑战。<strong>通配符域名只能选 DNS-01</strong>。</div>'+
+        '<div id="record-display"></div>'+
+        '<button class="btn" id="btn-verify" style="margin-top:28px;">开始验证</button>'+
+        '<div class="status-line" id="verify-status">等待验证</div>'+
+      '</div>'+
+
+      '<div class="step disabled" id="step-result">'+
+        '<div class="step-head"><span class="step-num">05</span><div><div class="step-title">证书与私钥</div></div></div>'+
+        '<div class="step-desc">证书链包含服务器证书和中间证书，私钥仅显示这一次，刷新页面后无法恢复。建议立即下载 ZIP 包，内含证书、私钥、CSR、ACME 账户信息和申请日志。</div>'+
+        '<div class="success-banner">✓ 申请成功，请立即保存私钥（刷新后无法恢复）</div>'+
+        '<div class="result-field"><div class="label">证书链 (fullchain.pem)</div><textarea id="cert-output" readonly></textarea>'+
+          '<div class="row-actions"><button class="btn-text" data-copy-el="cert-output">复制</button><button class="btn-text" id="btn-download-cert">下载</button></div></div>'+
+        '<div class="result-field"><div class="label">私钥 (private.key)</div><textarea id="key-output" readonly></textarea>'+
+          '<div class="row-actions"><button class="btn-text" data-copy-el="key-output">复制</button><button class="btn-text" id="btn-download-key">下载</button></div></div>'+
+        '<div class="row-actions" style="margin-top:20px;">'+
+          '<button class="btn btn-sm" id="btn-download-zip">下载 ZIP 包（证书、私钥、CSR、账户信息与日志）</button>'+
+        '</div>'+
+      '</div>'+
+
+      '<div class="principle">'+
+        '<h2>工作原理</h2>'+
+        '<p>本工具完全运行在浏览器前端，不依赖任何后端服务器。<strong>所有私钥永远不会离开你的浏览器</strong>。下面按流程拆解它是如何完成一张证书申请的。</p>'+
+
+        '<h3>一、密钥生成</h3>'+
+        '<p>使用 <code>Web Crypto API</code> 在浏览器内生成两对密钥：</p>'+
+        '<ul>'+
+          '<li><strong>账户密钥</strong>：用于 ACME 协议中的 JWS 签名，向 CA 证明"你确实是这个账户"。推荐 ECC P-256（签名快、体积小）。</li>'+
+          '<li><strong>证书私钥</strong>：最终嵌入证书，用于 TLS 握手。可选 ECC P-256/P-384 或 RSA 2048/3072/4096。</li>'+
+        '</ul>'+
+        '<p>生成后可在页面上直接看到 PKCS#8 PEM 文本。也支持导入已有私钥，工具会自动尝试 P-256 / P-384 / RSA 三种算法识别。</p>'+
+
+        '<h3>二、ACME 协议交互</h3>'+
+        '<p>ACME v2 是 Let\'s Encrypt 等 CA 使用的自动证书管理协议。每次请求都是一个 <strong>JWS</strong>（JSON Web Signature）对象，由三部分组成：</p>'+
+        '<div class="note-block"><strong>protected</strong> · base64url(JSON)，包含 <code>alg</code>（签名算法）、<code>nonce</code>（防重放随机数）、<code>url</code>（请求地址），首次注册时还包含 <code>jwk</code>（公钥），之后用 <code>kid</code>（账户地址）代替。</div>'+
+        '<div class="note-block"><strong>payload</strong> · base64url(JSON)，请求体。POST-as-GET 时为空字符串。</div>'+
+        '<div class="note-block"><strong>signature</strong> · 用账户私钥对 <code>protected + "." + payload</code> 签名。ECC 用 raw <code>r||s</code>（RFC 7518），RSA 用 PKCS#1 v1.5。工具在每次提交前会先用公钥自验签名，避免"提交到服务器才发现签名错"。</div>'+
+        '<p>每次 ACME 响应都会带新的 <code>Replay-Nonce</code>，下次请求必须使用新 nonce，否则会返回 <code>badNonce</code> 错误。<strong>本工具在读取目录阶段就会对 <code>newNonce</code> 端点做一次 HEAD 测试，必须拿到合法的 Replay-Nonce 头才认为目录有效</strong>，这样可以识破返回结构正确但实际不可用的伪造目录。</p>'+
+
+        '<h3>三、多域名与按域名选择验证</h3>'+
+        '<p>提交订单时把所有域名作为 <code>identifiers</code> 数组发送。CA 为每个域名返回一个 <code>authorization</code>，每个 authorization 下通常同时包含 <code>dns-01</code> 和 <code>http-01</code> 两种挑战。</p>'+
+        '<p>工具在创建订单后，会为每个域名展示所有可用挑战，你可以独立选择该域名用 DNS-01 还是 HTTP-01。选择后工具即时计算对应记录值（DNS 是 TXT 值，HTTP 是文件路径 + 内容）。点击"开始验证"时，工具按每个域名各自的选择提交对应挑战并轮询，全部通过才签发。</p>'+
+        '<div class="note-block"><strong>通配符限制</strong> · <code>*.example.com</code> 只能用 DNS-01 验证，因为它需要证明你控制整个域名下的所有子域名，而 HTTP-01 只能验证单个具体域名。</div>'+
+
+        '<h3>四、手写 ASN.1 DER 构建 CSR</h3>'+
+        '<p>CSR（证书签名请求，PKCS#10）的结构是：</p>'+
+        '<ol>'+
+          '<li><code>CertificationRequestInfo</code>：版本号、Subject（CN）、SubjectPublicKeyInfo（公钥 SPKI）、属性列表（SAN 扩展放在这里）。</li>'+
+          '<li><code>signatureAlgorithm</code>：签名算法标识（如 ECDSA-SHA256 的 OID）。</li>'+
+          '<li><code>signature</code>：用证书私钥对 CRI 的签名（DER 编码的 BIT STRING）。</li>'+
+        '</ol>'+
+        '<p>工具没有使用任何第三方 ASN.1 库，而是手写了 <code>derLen</code> / <code>der</code> / <code>SEQ</code> / <code>SET</code> / <code>derOid</code> 等最小函数，逐字节拼出 DER。SAN 扩展的 OID 是 <code>2.5.29.17</code>，值为 <code>SEQUENCE { [2] dNSName }</code> 的 OCTET STRING 封装。</p>'+
+        '<div class="note-block"><strong>易错点</strong> · CSR 的 ECDSA 签名必须是 DER 编码的 <code>SEQUENCE { INTEGER r, INTEGER s }</code>，而 JWS 的 ECDSA 签名必须是 raw <code>r||s</code>。两者用途不同，不能混用。</div>'+
+
+        '<h3>五、EAB 外部账户绑定</h3>'+
+        '<p>某些 CA（如 ZeroSSL、Google）要求首次注册账户时提供 <strong>EAB</strong>（External Account Binding）凭证，用于把 ACME 账户与 CA 后台的既有账号关联。EAB 是一个用 HMAC-SHA256 签名的 JWS，<code>kid</code> 是 EAB Key ID，密钥是 EAB HMAC Key（base64url 解码后作为 HMAC 密钥）。</p>'+
+        '<p>Let\'s Encrypt 不要求 EAB；自定义 ACME 目录视该服务要求而定，工具里做成可选。</p>'+
+
+        '<h3>六、安全边界</h3>'+
+        '<p>所有私钥均在浏览器内存中生成和使用，<em>不会上传到任何服务器</em>。页面关闭后私钥即消失。ACME 协议交互使用 JWS 签名，签名的私钥同样不会离开浏览器。</p>'+
+        '<p>由于浏览器的 <strong>CORS 安全策略</strong>，直接访问 CA 的 ACME 接口可能被阻止。如果遇到此情况，页面会展示完整注入代码并提示你复制到 CA 同源页面的控制台中运行，以绕过限制。</p>'+
+      '</div>'+
+
+      '<details class="log-details"><summary>运行日志</summary><div class="log-box" id="log-box"></div></details>'+
+
+      '<div class="footer">'+
+        '<div class="footer-version">1.0.20261129</div>'+
+        '<div class="footer-by">BY YX</div>'+
+      '</div>'+
+    '</div>';
+  logBox=document.getElementById('log-box');
+}
+
+function enableStep(id){var s=document.getElementById(id);if(s){s.classList.remove('disabled');s.classList.add('active')}}
+function disableStep(id){var s=document.getElementById(id);if(s){s.classList.add('disabled');s.classList.remove('active')}}
+function markDone(id){var s=document.getElementById(id);if(s){s.classList.remove('disabled','active');s.classList.add('done')}}
+function setStatus(id,text,kind){var el=document.getElementById(id);if(!el)return;el.textContent=text;el.className='status-line'+(kind?' '+kind:'')}
+function setKeyStatus(id,text,kind){var el=document.getElementById(id);if(!el)return;el.textContent=text;el.className='key-status'+(kind?' '+kind:'')}
+function setProgressStep(p,status){var li=document.querySelector('#progress-list li[data-p="'+p+'"]');if(!li)return;li.className='';if(status)li.classList.add(status)}
+
+function bindStepCA(){
+  document.getElementById('ca-row').addEventListener('click',function(e){
+    var item=e.target.closest('.ca-item');
+    if(!item)return;
+    var caId=item.dataset.ca;
+    document.querySelectorAll('.ca-item').forEach(function(c){c.classList.remove('active')});
+    item.classList.add('active');
+    state.ca=caId;
+    resetAll();
+    var customArea=document.getElementById('custom-url-area');
+    var eabArea=document.getElementById('eab-area');
+    var eabLabel=document.getElementById('eab-label');
+    var eabHint=document.getElementById('eab-hint');
+
+    if(caId==='custom'){
+      customArea.classList.remove('hidden');
+      eabArea.classList.remove('hidden');
+      eabLabel.innerHTML='EAB 外部账户绑定 <span class="label-optional">可选，视目标服务要求</span>';
+      eabHint.textContent='自定义 ACME 目录如果要求 EAB，请填入；否则可留空。工具不会强制校验。';
+      setStatus('dir-status','请输入自定义 ACME 目录 URL 后点击「读取此目录」','');
+    }else{
+      customArea.classList.add('hidden');
+      var cfg=CA_CONFIG[caId];
+      if(cfg.eabMode==='required'){
+        eabArea.classList.remove('hidden');
+        eabLabel.innerHTML='EAB 外部账户绑定 <span class="label-required">必填</span>';
+        eabHint.textContent=cfg.name+' 要求 EAB 凭证，请在 CA 控制台获取 EAB Key ID 和 HMAC Key 后填入。';
+      }else if(cfg.eabMode==='optional'){
+        eabArea.classList.remove('hidden');
+        eabLabel.innerHTML='EAB 外部账户绑定 <span class="label-optional">可选</span>';
+        eabHint.textContent='该 CA 不强制要求 EAB，可留空。';
+      }else{
+        eabArea.classList.add('hidden');
+      }
+      readDirectory(cfg.directory);
+    }
+  });
+  document.getElementById('btn-read-custom').addEventListener('click',function(){
+    var url=document.getElementById('custom-url').value.trim();
+    if(!url){setStatus('dir-status','请输入 ACME 目录 URL','err');return;}
+    if(!/^https:\/\//.test(url)){setStatus('dir-status','ACME 目录必须使用 HTTPS','err');return;}
+    state.customUrl=url;
+    readDirectory(url);
+  });
+}
+
+async function readDirectory(url){
+  setStatus('dir-status','正在读取目录：'+url,'working');
+  document.getElementById('inject-area').innerHTML='';
+  state.directory=null;
+  state.directoryUrl=url;
+  state.nonce=null;
+  try{
+    var res=await fetch(url,{method:'GET',mode:'cors',cache:'no-store',headers:{'Accept':'application/json'}});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    var text=await res.text();
+    var data;
+    try{data=JSON.parse(text);}catch(e){throw new Error('返回内容不是合法 JSON（可能是 HTML 错误页或重定向）');}
+    if(!data||typeof data!=='object')throw new Error('返回内容不是 JSON 对象');
+    if(typeof data.newNonce!=='string'||typeof data.newAccount!=='string'||typeof data.newOrder!=='string'){
+      throw new Error('不是有效的 ACME 目录（缺少 newNonce/newAccount/newOrder 字段）');
+    }
+    if(!/^https:\/\//.test(data.newNonce)||!/^https:\/\//.test(data.newAccount)||!/^https:\/\//.test(data.newOrder)){
+      throw new Error('ACME 目录中的端点不是 HTTPS，可能被篡改或重定向');
+    }
+    log('  对 newNonce 端点做 Replay-Nonce 测试…','info');
+    var nonceRes;
+    try{
+      nonceRes=await fetch(data.newNonce,{method:'HEAD',mode:'cors',cache:'no-store'});
+    }catch(e){
+      throw new Error('newNonce 端点无法访问（'+(e.message||e)+'），目录可能是伪造的');
+    }
+    if(!nonceRes.ok)throw new Error('newNonce 端点请求失败 HTTP '+nonceRes.status+'，目录可能是伪造的');
+    var nonce=nonceRes.headers.get('Replay-Nonce');
+    if(!nonce)throw new Error('newNonce 端点未返回 Replay-Nonce 头，这不是有效的 ACME 服务');
+    if(nonce.length<16)throw new Error('Replay-Nonce 长度异常（'+nonce.length+' 字符），服务可能伪造');
+    if(!/^[A-Za-z0-9_-]+$/.test(nonce))throw new Error('Replay-Nonce 格式异常（含非 base64url 字符），服务可能伪造');
+
+    state.directory=data;
+    state.nonce=nonce;
+    log('✓ 目录读取成功: '+url,'ok');
+    log('✓ Replay-Nonce 测试通过 (长度 '+nonce.length+'，端点 '+data.newNonce+')','ok');
+    setStatus('dir-status','✓ 目录读取成功：'+url+'（Replay-Nonce 校验通过）','ok');
+    enableStep('step-config');
+    markDone('step-ca');
+  }catch(err){
+    var msg=err.message||String(err);
+    log('✗ 目录读取失败: '+msg,'err');
+    setStatus('dir-status','✗ 目录读取失败：'+url+' — '+msg,'err');
+    showInjectHint(url,msg);
+  }
+}
+
+function showInjectHint(url,errMsg){
+  var area=document.getElementById('inject-area');
+  var injectCode='(function(){\n'+
+    '  // SSL 证书申请器 - 注入模式\n'+
+    '  // 将此代码粘贴到 CA 同源页面的控制台执行\n'+
+    '  var m = document.createElement("div");\n'+
+    '  m.id = "inject-marker";\n'+
+    '  m.style.cssText = "position:fixed;inset:0;background:#fff;overflow-y:auto;z-index:2147483647;";\n'+
+    '  var r = document.createElement("div");\n'+
+    '  r.id = "app-mount";\n'+
+    '  m.appendChild(r);\n'+
+    '  document.body.appendChild(m);\n'+
+    '  (' + APP_MAIN.toString() + ')();\n'+
+    '})();';
+  area.innerHTML=
+    '<div class="inject-box">'+
+      '<h4>🔒 浏览器跨域限制（不是您的操作问题）</h4>'+
+      '<p>当前页面无法直接访问 <code>'+escapeHtml(url)+'</code>。这是浏览器的 CORS 安全策略，无法绕过。</p>'+
+      '<p><strong>解决方法：将下方完整代码注入到 CA 同源页面中运行。</strong></p>'+
+      '<ol style="margin:8px 0 12px 22px;font-size:0.86rem;line-height:1.8;">'+
+        '<li>点击"复制代码"按钮（或手动全选下方代码复制）；</li>'+
+        '<li>新标签打开 <a href="'+escapeHtml(url)+'" target="_blank" style="color:#c25810;">'+escapeHtml(url)+'</a>；</li>'+
+        '<li>按 F12 打开开发者工具，切到 Console 面板；</li>'+
+        '<li>粘贴代码并按回车，会出现完整申请器。</li>'+
+      '</ol>'+
+      '<p style="font-size:0.78rem;color:#999;">错误信息: '+escapeHtml(errMsg)+'</p>'+
+      '<textarea class="inject-code" id="inject-code-ta" readonly>'+escapeHtml(injectCode)+'</textarea>'+
+      '<div class="row-actions">'+
+        '<button class="btn btn-sm" id="btn-copy-inject">复制代码</button>'+
+        '<button class="btn-text" id="btn-select-all">全选代码</button>'+
+        '<button class="btn-text" id="btn-open-dir">在新标签打开目录</button>'+
+      '</div>'+
+    '</div>';
+  var ta=document.getElementById('inject-code-ta');
+  document.getElementById('btn-copy-inject').onclick=function(){
+    var ok=copyText(injectCode,'注入代码已复制，请粘贴到控制台');
+    if(ok===false){
+      ta.focus();ta.select();
+      log('自动复制失败，已为你选中代码，请按 Ctrl+C / Cmd+C 手动复制','warn');
+    }
+  };
+  document.getElementById('btn-select-all').onclick=function(){
+    ta.focus();ta.select();
+    try{document.execCommand('copy');log('已全选并复制','ok');}
+    catch(e){log('已全选，请按 Ctrl+C / Cmd+C 手动复制','warn');}
+  };
+  document.getElementById('btn-open-dir').onclick=function(){window.open(url,'_blank')};
+}
+
+function bindConfigPanel(){
+  document.getElementById('btn-gen-account-key').addEventListener('click',async function(){
+    var btn=this;
+    var keyType=document.getElementById('account-key-select').value;
+    btn.disabled=true;btn.textContent='生成中…';
+    setKeyStatus('account-key-status','生成 '+KEY_TYPES[keyType].label+'…','');
+    try{
+      state.accountKeyPair=await generateKeyPair(keyType);
+      state.accountKeyType=keyType;
+      state.accountJwk=await exportNormalizedJwk(state.accountKeyPair.publicKey,keyType);
+      state.accountKeyPem=await exportPrivateKeyPem(state.accountKeyPair);
+      state.thumbprint=await jwkThumbprint(state.accountJwk);
+      document.getElementById('account-key-pem-text').textContent=state.accountKeyPem;
+      document.getElementById('account-key-pem').classList.add('show');
+      log('✓ 账户密钥已生成 ('+KEY_TYPES[keyType].label+', thumbprint='+state.thumbprint.substring(0,16)+'…)','ok');
+      setKeyStatus('account-key-status','✓ '+KEY_TYPES[keyType].label,'ok');
+      btn.textContent='重新生成';btn.disabled=false;
+    }catch(err){
+      log('✗ 生成失败: '+(err.message||err),'err');
+      setKeyStatus('account-key-status','✗ 失败','err');
+      btn.disabled=false;btn.textContent='生成密钥';
+    }
+  });
+  document.getElementById('btn-import-account').addEventListener('click',async function(){
+    var pem=document.getElementById('account-pem').value.trim();
+    if(!pem){log('请粘贴 PEM 私钥','err');return;}
+    this.disabled=true;this.textContent='导入中…';
+    try{
+      var r=await importPrivateKeyPem(pem);
+      state.accountKeyPair=r.keyPair;
+      state.accountKeyType=r.keyType;
+      state.accountJwk=r.jwkPublic;
+      state.accountKeyPem=pem.endsWith('\n')?pem:pem+'\n';
+      state.thumbprint=await jwkThumbprint(state.accountJwk);
+      document.getElementById('account-key-pem-text').textContent=state.accountKeyPem;
+      document.getElementById('account-key-pem').classList.add('show');
+      log('✓ 账户私钥已导入 ('+KEY_TYPES[r.keyType].label+')','ok');
+      setKeyStatus('account-key-status','✓ '+KEY_TYPES[r.keyType].label+' (导入)','ok');
+      this.textContent='已导入';
+    }catch(err){
+      log('✗ 导入失败: '+(err.message||err),'err');
+      setKeyStatus('account-key-status','✗ 导入失败','err');
+      this.disabled=false;this.textContent='导入';
+    }
+  });
+  document.getElementById('btn-gen-cert-key').addEventListener('click',async function(){
+    var btn=this;
+    var keyType=document.getElementById('cert-key-select').value;
+    btn.disabled=true;btn.textContent='生成中…';
+    setKeyStatus('cert-key-status','生成 '+KEY_TYPES[keyType].label+'…','');
+    try{
+      state.certKeyPair=await generateKeyPair(keyType);
+      state.certKeyType=keyType;
+      state.certKeyPem=await exportPrivateKeyPem(state.certKeyPair);
+      document.getElementById('cert-key-pem-text').textContent=state.certKeyPem;
+      document.getElementById('cert-key-pem').classList.add('show');
+      log('✓ 证书私钥已生成 ('+KEY_TYPES[keyType].label+')','ok');
+      setKeyStatus('cert-key-status','✓ '+KEY_TYPES[keyType].label,'ok');
+      btn.textContent='重新生成';btn.disabled=false;
+    }catch(err){
+      log('✗ 生成失败: '+(err.message||err),'err');
+      setKeyStatus('cert-key-status','✗ 失败','err');
+      btn.disabled=false;btn.textContent='生成密钥';
+    }
+  });
+  document.getElementById('btn-import-cert').addEventListener('click',async function(){
+    var pem=document.getElementById('cert-pem').value.trim();
+    if(!pem){log('请粘贴 PEM 私钥','err');return;}
+    this.disabled=true;this.textContent='导入中…';
+    try{
+      var r=await importPrivateKeyPem(pem);
+      state.certKeyPair=r.keyPair;
+      state.certKeyType=r.keyType;
+      state.certKeyPem=pem.endsWith('\n')?pem:pem+'\n';
+      document.getElementById('cert-key-pem-text').textContent=state.certKeyPem;
+      document.getElementById('cert-key-pem').classList.add('show');
+      log('✓ 证书私钥已导入 ('+KEY_TYPES[r.keyType].label+')','ok');
+      setKeyStatus('cert-key-status','✓ '+KEY_TYPES[r.keyType].label+' (导入)','ok');
+      this.textContent='已导入';
+    }catch(err){
+      log('✗ 导入失败: '+(err.message||err),'err');
+      setKeyStatus('cert-key-status','✗ 导入失败','err');
+      this.disabled=false;this.textContent='导入';
+    }
+  });
+}
+
+async function getNonce(){
+  if(state.nonce){var n=state.nonce;state.nonce=null;return n;}
+  var res=await fetch(state.directory.newNonce,{method:'HEAD',mode:'cors'});
+  var nn=res.headers.get('Replay-Nonce');
+  if(!nn)throw new Error('无法获取 Replay-Nonce');
+  return nn;
+}
+async function acmePost(url,payload,useJwk){
+  var nonce=await getNonce();
+  var jwsAlg=keyTypeToJwsAlg(state.accountKeyType);
+  var header={alg:jwsAlg,nonce:nonce,url:url};
+  if(useJwk)header.jwk=state.accountJwk;else header.kid=state.accountKid;
+  var jws=await makeJws(state.accountKeyPair.privateKey,jwsAlg,header,payload);
+  var ok=await selfVerifyJws(state.accountKeyPair.publicKey,jwsAlg,jws);
+  if(!ok)throw new Error('JWS 签名自验证失败（内部错误）');
+  var res=await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'application/jose+json'},body:JSON.stringify(jws)});
+  var nn=res.headers.get('Replay-Nonce');
+  if(nn)state.nonce=nn;
+  var text=await res.text();
+  var data=null;
+  try{data=text?JSON.parse(text):null;}catch(e){data=text;}
+  if(!res.ok){
+    var err=new Error((data&&data.detail)||('HTTP '+res.status));
+    err.acmeType=data&&data.type;
+    throw err;
+  }
+  return{data:data,headers:res.headers};
+}
+async function acmePostAsGet(url){return acmePost(url,null,false)}
+
+function bindApply(){
+  document.getElementById('btn-apply').addEventListener('click',async function(){
+    var btn=this;
+    var domains=parseDomains(document.getElementById('domain-input').value);
+    if(domains.length===0){setStatus('apply-status','请输入至少一个域名','err');return;}
+    for(var i=0;i<domains.length;i++){
+      if(!isValidDomain(domains[i])){setStatus('apply-status','域名格式不正确: '+domains[i],'err');return;}
+    }
+    domains=domains.filter(function(d,idx){return domains.indexOf(d)===idx});
+    if(!state.directory){setStatus('apply-status','ACME 目录未加载','err');return;}
+    if(!state.accountKeyPair){setStatus('apply-status','请先生成账户密钥','err');return;}
+    if(!state.certKeyPair){setStatus('apply-status','请先生成证书私钥','err');return;}
+
+    var caCfg=CA_CONFIG[state.ca];
+    var eabMode=caCfg?caCfg.eabMode:'none';
+    var k=document.getElementById('eab-kid'),h=document.getElementById('eab-hmac');
+    state.eabKid=k?k.value.trim():'';
+    state.eabHmac=h?h.value.trim():'';
+    if(eabMode==='required'){
+      if(!state.eabKid||!state.eabHmac){
+        setStatus('apply-status',caCfg.name+' 需要 EAB 凭证，请填写 EAB Key ID 和 HMAC Key','err');
+        return;
+      }
+    }
+    state.domains=domains;
+
+    btn.disabled=true;btn.textContent='执行中…';
+    setStatus('apply-status','开始执行…','working');
+    enableStep('step-progress');
+    markDone('step-config');
+
+    try{
+      setProgressStep('account','running');
+      setStatus('progress-status','1/3 正在创建账户…','working');
+      var accountPayload={termsOfServiceAgreed:true,contact:[]};
+      if(eabMode!=='none'&&state.eabKid&&state.eabHmac){
+        accountPayload.externalAccountBinding=await makeEabJws(state.eabKid,state.eabHmac,state.accountJwk,state.directory.newAccount);
+        log('附加 EAB 外部账户绑定','info');
+      }
+      var acc=await acmePost(state.directory.newAccount,accountPayload,true);
+      var kid=acc.headers.get('Location');
+      if(!kid)throw new Error('注册响应缺少 Location');
+      state.accountKid=kid;
+      setProgressStep('account','ok');
+      log('✓ 1/3 账户创建成功，KID: '+kid.substring(0,60)+'…','ok');
+
+      setProgressStep('order','running');
+      setStatus('progress-status','2/3 正在提交订单（'+domains.length+' 个域名）…','working');
+      var identifiers=domains.map(function(d){return {type:'dns',value:d}});
+      var orderRes=await acmePost(state.directory.newOrder,{identifiers:identifiers},false);
+      state.order=orderRes.data;
+      state.orderUrl=orderRes.headers.get('Location');
+      setProgressStep('order','ok');
+      log('✓ 2/3 订单已创建，共 '+domains.length+' 个域名','ok');
+
+      setProgressStep('challenge','running');
+      setStatus('progress-status','3/3 正在获取授权与挑战…','working');
+      state.challenges=[];
+      for(var a=0;a<state.order.authorizations.length;a++){
+        var authzUrl=state.order.authorizations[a];
+        var authzData=(await acmePostAsGet(authzUrl)).data;
+        log('  授权 '+(a+1)+'/'+state.order.authorizations.length+' '+authzData.identifier.value+' → '+authzData.status,'info');
+        if(authzData.status==='valid'){
+          log('  域名 '+authzData.identifier.value+' 授权已通过（缓存），跳过','ok');
+          continue;
+        }
+        var byType={};
+        authzData.challenges.forEach(function(ch){byType[ch.type]=ch;});
+        var dom=authzData.identifier.value;
+        var defaultType='dns';
+        if(dom.startsWith('*.'))defaultType='dns';
+        var hasDns=!!byType['dns-01'];
+        var hasHttp=!!byType['http-01'];
+        if(hasDns&&!hasHttp)defaultType='dns';
+        if(hasHttp&&!hasDns)defaultType='http';
+        state.challenges.push({
+          domain:dom,
+          authzUrl:authzUrl,
+          challengesByType:byType,
+          selectedType:defaultType,
+          recordInfo:null,
+          verified:false
+        });
+      }
+      if(state.challenges.length===0){
+        setProgressStep('challenge','ok');
+        setStatus('progress-status','所有域名授权已通过（缓存），直接签发…','working');
+        log('所有域名授权已通过（缓存）','ok');
+        await finalizeAndGetCert();
+        return;
+      }
+      setProgressStep('challenge','ok');
+      setStatus('progress-status','✓ 订单已创建，请为每个域名选择验证方式','ok');
+      enableStep('step-verify');
+      markDone('step-progress');
+      renderRecords();
+      document.getElementById('btn-verify').disabled=false;
+      document.getElementById('btn-verify').textContent='开始验证';
+      btn.textContent='订单已创建';
+      document.getElementById('step-verify').scrollIntoView({behavior:'smooth',block:'start'});
+
+    }catch(err){
+      var msg=err.message||String(err);
+      log('✗ '+msg,'err');
+      setStatus('progress-status','✗ '+msg,'err');
+      document.querySelectorAll('#progress-list li.running').forEach(function(li){li.classList.remove('running');li.classList.add('err')});
+      if(err.acmeType)log('ACME 类型: '+err.acmeType,'err');
+      btn.disabled=false;btn.textContent='重新创建订单';
+      setStatus('apply-status','✗ '+msg,'err');
+    }
+  });
+}
+
+async function computeRecordInfo(c,type){
+  var wantType=type==='dns'?'dns-01':'http-01';
+  var ch=c.challengesByType[wantType];
+  if(!ch)throw new Error(c.domain+' 无 '+wantType+' 挑战');
+  var keyAuth=ch.token+'.'+state.thumbprint;
+  if(type==='dns'){
+    var digest=await crypto.subtle.digest('SHA-256',utf8(keyAuth));
+    return{kind:'dns',host:'_acme-challenge.'+c.domain.replace(/^\*\./,''),value:b64urlEncode(digest)};
+  }else{
+    return{kind:'http',path:'http://'+c.domain.replace(/^\*\./,'')+'/.well-known/acme-challenge/'+ch.token,value:keyAuth};
+  }
+}
+
+function renderRecords(){
+  var container=document.getElementById('record-display');
+  container.innerHTML='';
+  state.challenges.forEach(function(c,idx){
+    if(c.verified)return;
+    var hasDns=!!c.challengesByType['dns-01'];
+    var hasHttp=!!c.challengesByType['http-01'];
+    var isWildcard=c.domain.startsWith('*.');
+    var block=document.createElement('div');
+    block.className='domain-block';
+    block.setAttribute('data-idx',idx);
+    var dnsDisabled=!hasDns;
+    var httpDisabled=!hasHttp||isWildcard;
+    var html='';
+    html+='<div class="domain-header">';
+    html+='<div class="domain-name">'+escapeHtml(c.domain)+'</div>';
+    html+='<div class="radio-group" data-role="picker">';
+    html+='<div class="radio-item '+(c.selectedType==='dns'?'active':'')+(dnsDisabled?' disabled':'')+'" data-type="dns"><span class="r-dot"></span><span>DNS-01</span></div>';
+    html+='<div class="radio-item '+(c.selectedType==='http'?'active':'')+(httpDisabled?' disabled':'')+'" data-type="http"><span class="r-dot"></span><span>HTTP-01'+(isWildcard?'（通配符不可用）':'')+'</span></div>';
+    html+='</div>';
+    html+='</div>';
+    html+='<div class="record-body" data-role="body"><div class="record-loading">正在计算记录值…</div></div>';
+    block.innerHTML=html;
+    container.appendChild(block);
+    block.querySelector('[data-role="picker"]').addEventListener('click',function(e){
+      var item=e.target.closest('.radio-item');
+      if(!item)return;
+      if(item.classList.contains('disabled'))return;
+      var type=item.dataset.type;
+      if(c.selectedType===type)return;
+      c.selectedType=type;
+      block.querySelectorAll('.radio-item').forEach(function(r){r.classList.remove('active')});
+      item.classList.add('active');
+      updateRecordBody(block,c);
+    });
+    updateRecordBody(block,c);
+  });
+}
+
+// ==================== 修复：按钮直接携带值，不走 id 查找 ====================
+async function updateRecordBody(block,c){
+  var body=block.querySelector('[data-role="body"]');
+  body.innerHTML='<div class="record-loading">正在计算记录值…</div>';
+  try{
+    var info=await computeRecordInfo(c,c.selectedType);
+    c.recordInfo=info;
+    var html='';
+    if(info.kind==='dns'){
+      html+='<div class="record-row"><span class="record-label">主机</span><span class="record-value">'+escapeHtml(info.host)+'</span><button class="btn-text" data-copy-value="'+escapeAttr(info.host)+'">复制</button></div>';
+      html+='<div class="record-row"><span class="record-label">类型</span><span class="record-value">TXT</span><span></span></div>';
+      html+='<div class="record-row"><span class="record-label">值</span><span class="record-value">'+escapeHtml(info.value)+'</span><button class="btn-text" data-copy-value="'+escapeAttr(info.value)+'">复制</button></div>';
+      html+='<div class="record-hint">在 DNS 提供商添加以上 TXT 记录，等待生效（通常几秒到几分钟）。若其他域名共享同一主机名，请把所有值一起添加。</div>';
+    }else{
+      html+='<div class="record-row"><span class="record-label">路径</span><span class="record-value">'+escapeHtml(info.path)+'</span><button class="btn-text" data-copy-value="'+escapeAttr(info.path)+'">复制</button></div>';
+      html+='<div class="record-row"><span class="record-label">内容</span><span class="record-value">'+escapeHtml(info.value)+'</span><button class="btn-text" data-copy-value="'+escapeAttr(info.value)+'">复制</button></div>';
+      html+='<div class="record-hint">在网站根目录创建上述文件，确保可通过 HTTP 访问，内容为 text/plain 的上述字符串。</div>';
+    }
+    body.innerHTML=html;
+    body.querySelectorAll('[data-copy-value]').forEach(function(b){
+      b.onclick=function(){
+        copyText(this.dataset.copyValue, '已复制');
+      };
+    });
+  }catch(err){
+    body.innerHTML='<div class="record-error">计算失败: '+escapeHtml(err.message||String(err))+'</div>';
+  }
+}
+
+function bindVerify(){
+  document.getElementById('btn-verify').addEventListener('click',async function(){
+    var btn=this;
+    var pending=state.challenges.filter(function(c){return !c.verified});
+    if(pending.length===0){await finalizeAndGetCert();return;}
+    for(var i=0;i<pending.length;i++){
+      if(!pending[i].recordInfo){
+        setStatus('verify-status','域名 '+pending[i].domain+' 记录值还在计算中，请稍候','working');
+        return;
+      }
+    }
+    btn.disabled=true;btn.textContent='验证中…';
+    setStatus('verify-status','正在提交 '+pending.length+' 个挑战…','working');
+    try{
+      for(var i=0;i<pending.length;i++){
+        var c=pending[i];
+        var wantType=c.selectedType==='dns'?'dns-01':'http-01';
+        var ch=c.challengesByType[wantType];
+        if(!ch)throw new Error(c.domain+' 缺少 '+wantType+' 挑战');
+        await acmePost(ch.url,{},false);
+        log('✓ 已提交 '+c.domain+' 的 '+c.selectedType.toUpperCase()+' 挑战','ok');
+      }
+      var total=pending.length;
+      setStatus('verify-status','轮询授权状态（共 '+total+' 个，最多 30 次，间隔 3 秒）…','working');
+      for(var attempt=1;attempt<=30;attempt++){
+        await sleep(3000);
+        var done=0;
+        for(var j=0;j<pending.length;j++){
+          var cc=pending[j];
+          if(cc.verified){done++;continue;}
+          var authz=(await acmePostAsGet(cc.authzUrl)).data;
+          if(authz.status==='valid'){cc.verified=true;done++;log('✓ '+cc.domain+' 验证通过','ok');}
+          else if(authz.status==='invalid'){
+            var details=(authz.challenges||[]).map(function(ch){return ch.error&&ch.error.detail}).filter(Boolean);
+            throw new Error(cc.domain+' 验证失败: '+(details.join('; ')||'记录未生效或值不正确'));
+          }
+        }
+        log('  第 '+attempt+'/30 次: '+done+'/'+total+' 已通过','info');
+        if(done===total){
+          log('✓ 全部域名验证通过','ok');
+          setStatus('verify-status','✓ 全部通过，正在签发证书…','ok');
+          await finalizeAndGetCert();
+          return;
+        }
+      }
+      throw new Error('轮询超时（90秒），请检查记录后重试');
+    }catch(err){
+      var msg=err.message||String(err);
+      log('✗ '+msg,'err');
+      setStatus('verify-status','✗ '+msg,'err');
+      btn.disabled=false;btn.textContent='重试验证';
+    }
+  });
+}
+
+async function finalizeAndGetCert(){
+  try{
+    log('构建 CSR (多域名 SAN，手写 ASN.1)…','info');
+    var csrDer=await buildCSR(state.domains,state.certKeyPair,state.certKeyType);
+    state.csrDerPem=pemWrap('CERTIFICATE REQUEST',b64Encode(csrDer));
+    log('✓ CSR 已生成 ('+csrDer.length+' 字节，包含 '+state.domains.length+' 个域名)','ok');
+    log('提交 finalize…','info');
+    var fin=await acmePost(state.order.finalize,{csr:b64urlEncode(csrDer)},false);
+    var finData=fin.data;
+    log('✓ finalize 提交成功 status='+finData.status,'ok');
+    log('轮询订单状态（最多 20 次）…','info');
+    for(var i=0;i<20;i++){
+      if(finData.status==='valid'){log('✓ 订单已完成','ok');break;}
+      if(finData.status==='invalid')throw new Error('签发失败: '+((finData.error&&finData.error.detail)||'未知'));
+      await sleep(2500);
+      finData=(await acmePostAsGet(state.orderUrl)).data;
+      log('  第 '+(i+1)+'/20 次: status='+finData.status,finData.status==='valid'?'ok':'info');
+    }
+    if(finData.status!=='valid')throw new Error('订单轮询超时');
+    var certUrl=finData.certificate;
+    if(!certUrl)throw new Error('订单缺少 certificate URL');
+    var certRes=await acmePostAsGet(certUrl);
+    state.certPem=typeof certRes.data==='string'?certRes.data:JSON.stringify(certRes.data);
+    log('✓ 证书已下载 ('+state.certPem.length+' 字节)','ok');
+    document.getElementById('cert-output').value=state.certPem;
+    document.getElementById('key-output').value=state.certKeyPem;
+    setStatus('verify-status','✓ 全部域名验证通过','ok');
+    enableStep('step-result');
+    markDone('step-verify');
+    log('🎉 证书申请完成!','ok');
+    document.getElementById('step-result').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){
+    var msg=err.message||String(err);
+    log('✗ 签发失败: '+msg,'err');
+    setStatus('verify-status','✗ 签发失败: '+msg,'err');
+    if(err.acmeType)log('ACME 类型: '+err.acmeType,'err');
+  }
+}
+
+function bindResultActions(){
+  document.querySelectorAll('[data-copy-el]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var el=document.getElementById(this.dataset.copyEl);
+      if(el)copyText(el.value,'已复制');
+    });
+  });
+  document.getElementById('btn-download-cert').onclick=function(){downloadText('fullchain.pem',state.certPem)};
+  document.getElementById('btn-download-key').onclick=function(){downloadText('private.key',state.certKeyPem)};
+  document.getElementById('btn-download-zip').onclick=async function(){
+    var btn=this;
+    btn.disabled=true;btn.textContent='正在打包…';
+    try{
+      if(typeof JSZip==='undefined')throw new Error('JSZip 库未加载，请检查网络后刷新页面，或分别下载证书和私钥。');
+      var mainDomain=(state.domains[0]||'cert').replace(/\*/g,'wildcard');
+      var zipName=mainDomain+'_acmessl_cert.zip';
+      var zip=new JSZip();
+      var logContent='';
+      logContent+='SSL 证书申请日志\n================\n\n';
+      logContent+='申请时间: '+new Date().toISOString()+'\n';
+      logContent+='CA: '+(CA_CONFIG[state.ca]?CA_CONFIG[state.ca].name:state.ca)+'\n';
+      logContent+='ACME 目录: '+state.directoryUrl+'\n';
+      logContent+='域名: '+state.domains.join(', ')+'\n';
+      var verifyInfo=state.challenges.map(function(c){return c.domain+' → '+c.selectedType.toUpperCase()}).join('\n  ');
+      logContent+='验证方式:\n  '+verifyInfo+'\n';
+      logContent+='账户密钥类型: '+KEY_TYPES[state.accountKeyType].label+'\n';
+      logContent+='证书密钥类型: '+KEY_TYPES[state.certKeyType].label+'\n';
+      logContent+='ACME 账户地址 (KID): '+(state.accountKid||'(未创建)')+'\n\n';
+      logContent+='--- CSR (PEM) ---\n'+(state.csrDerPem||'(未生成)')+'\n\n';
+      logContent+='--- ACME 账户私钥 (PEM) ---\n'+(state.accountKeyPem||'(未生成)')+'\n\n';
+      logContent+='--- 证书私钥 (PEM) ---\n'+(state.certKeyPem||'(未生成)')+'\n\n';
+      logContent+='--- 证书链 (PEM) ---\n'+(state.certPem||'(未获取)')+'\n';
+      zip.file(mainDomain+'.log',logContent);
+      zip.file('fullchain.pem',state.certPem||'');
+      zip.file('private.key',state.certKeyPem||'');
+      if(state.csrDerPem)zip.file('request.csr',state.csrDerPem);
+      if(state.accountKeyPem)zip.file('account.key',state.accountKeyPem);
+      if(state.accountKid)zip.file('account_url.txt',state.accountKid);
+      var blob=await zip.generateAsync({type:'blob'});
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=zipName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+      log('✓ ZIP 包已下载: '+zipName,'ok');
+    }catch(err){
+      log('✗ 打包失败: '+(err.message||err),'err');
+      alert('打包失败：'+(err.message||err)+'\n请尝试分别下载证书和私钥。');
+    }finally{
+      btn.disabled=false;
+      btn.textContent='下载 ZIP 包（证书、私钥、CSR、账户信息与日志）';
+    }
+  };
+}
+
+function downloadText(name,text){
+  var blob=new Blob([text],{type:'text/plain'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+
+function resetAll(){
+  state.directory=null;state.directoryUrl='';state.nonce=null;
+  state.accountKeyPair=null;state.accountJwk=null;state.accountKid=null;state.accountKeyPem='';state.thumbprint='';
+  state.certKeyPair=null;state.certKeyPem='';
+  state.domains=[];state.order=null;state.orderUrl=null;
+  state.challenges=[];state.certPem='';state.csrDerPem='';
+  ['step-config','step-progress','step-verify','step-result'].forEach(function(id){
+    disableStep(id);
+    var el=document.getElementById(id);
+    if(el)el.classList.remove('done','active');
+  });
+  setKeyStatus('account-key-status','未配置','');
+  setKeyStatus('cert-key-status','未配置','');
+  document.getElementById('account-key-pem').classList.remove('show');
+  document.getElementById('cert-key-pem').classList.remove('show');
+  setStatus('apply-status','等待提交','');
+  document.getElementById('record-display').innerHTML='';
+  setStatus('verify-status','等待验证','');
+  setStatus('progress-status','等待开始','');
+  document.querySelectorAll('#progress-list li').forEach(function(li){li.className=''});
+  var aBtn=document.getElementById('btn-apply');
+  if(aBtn){aBtn.disabled=false;aBtn.textContent='创建订单';}
+  var vBtn=document.getElementById('btn-verify');
+  if(vBtn){vBtn.disabled=false;vBtn.textContent='开始验证';}
+}
+
+renderUI();
+bindStepCA();
+bindConfigPanel();
+bindApply();
+bindVerify();
+bindResultActions();
+log('SSL 证书申请器已启动','info');
+setTimeout(function(){readDirectory(CA_CONFIG[state.ca].directory)},100);
+
+}
+
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',APP_MAIN);
+}else{
+  APP_MAIN();
+}
+</script>
+</body>
+</html>
